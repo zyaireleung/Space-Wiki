@@ -1,0 +1,60 @@
+# ---- macOS ----
+.DS_Store
+._*
+.AppleDouble
+.LSOverride
+Icon\r
+.Spotlight-V100
+.Trashes
+.fseventsd
+
+# ---- 编辑器 / IDE ----
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+*~
+.#*
+.history/
+
+# ---- Node ----
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.pnpm-store/
+dist/
+build/
+coverage/
+
+# ---- 临时文件 / 缓存 ----
+tmp/
+temp/
+*.tmp
+*.bak
+*.log
+.cache/
+__pycache__/
+*.py[cod]
+
+# ---- 密钥 / 私人数据（务必不要提交）----
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+credentials/
+
+# ---- Obsidian 本地产物（工作区状态，可重建）----
+.obsidian/workspace.json
+.obsidian/workspace-mobile.json
+.obsidian/cache
+.trash/
+
+# ---- 同步工具冲突文件 ----
+*.sync-conflict-*
+*.conflict
