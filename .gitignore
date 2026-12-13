@@ -58,3 +58,9 @@ credentials/
 # ---- 同步工具冲突文件 ----
 *.sync-conflict-*
 *.conflict
+
+# ---- 本地测试素材（大体积，不入库）----
+Multimodal Test File
+
+# ---- 文档 ----
+docs/
