@@ -337,6 +337,20 @@ def _clean_error_text(text: str, limit: int = 500) -> str:
     return "\n".join(lines).strip()[:limit]
 
 
+def _sanitize_raw_output(text: str | None, limit: int = 4000) -> str | None:
+    if text is None:
+        return None
+    lines = [
+        line
+        for line in str(text).splitlines()
+        if not any(marker in line.lower() for marker in _SENSITIVE_MARKERS)
+    ]
+    cleaned = "\n".join(lines)
+    if not cleaned.strip():
+        return None
+    return cleaned[:limit]
+
+
 def analyze_guide_audio(
     audio: Path,
     duration_sec: float,
@@ -386,9 +400,7 @@ def analyze_guide_audio(
             conflict=conflict,
         )
     except Exception as error:  # noqa: BLE001 - failures are reported in meta
-        raw_output = getattr(error, "raw_output", None)
-        if raw_output is not None:
-            raw_output = str(raw_output)[:4000]
+        raw_output = _sanitize_raw_output(getattr(error, "raw_output", None))
         message = _clean_error_text(f"{type(error).__name__}: {error}", 500)
         return AudioAsrReport(
             status="asr_failed",
@@ -426,9 +438,11 @@ def render_asr_body(report: AudioAsrReport) -> str:
         lines.extend(["", "未配置 Omni ASR provider。"])
         return "\n".join(lines)
     if report.status == "asr_failed":
-        lines.append(f"- 错误: {report.error or 'unknown'}")
-        if report.raw_output is not None:
-            lines.extend(["", "### 原始返回", "", report.raw_output])
+        safe_error = _clean_error_text(report.error or "unknown", 500)
+        lines.append(f"- 错误: {safe_error or 'unknown'}")
+        raw_output = _sanitize_raw_output(report.raw_output)
+        if raw_output:
+            lines.extend(["", "### 原始返回", "", raw_output])
         return "\n".join(lines)
 
     stitch = report.stitch

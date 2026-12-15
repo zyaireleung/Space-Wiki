@@ -287,3 +287,58 @@ def test_render_asr_body_window_text_empty_and_joins(tmp_path: Path):
     assert "### 字幕交叉校验" not in body
     assert "- 交叉校验: no_cues" in body
     assert "- 拼接: ok" in body
+
+
+def test_analyze_guide_audio_failure_raw_output_sanitized_for_meta(tmp_path: Path):
+    audio = write_wav(tmp_path / "audio.wav", tone(3.0))
+    raw = '{"index":0,"text":\n token=FAKE_TEST_SECRET\nnormal diagnostic line'
+    error = OmniAsrError("parse failed", raw_output=raw)
+    # Exception object keeps the original raw output for diagnostics.
+    assert error.raw_output == raw
+
+    report = analyze_guide_audio(
+        audio, 3.0, [], "none", FakeOmni(error=error), tmp_path / "w"
+    )
+    assert report.status == "asr_failed"
+    assert report.raw_output is not None
+    assert "FAKE_TEST_SECRET" not in report.raw_output
+    assert "token=" not in report.raw_output
+    assert "normal diagnostic line" in report.raw_output
+    assert "parse failed" in (report.error or "")
+    assert "FAKE_TEST_SECRET" not in (report.error or "")
+    assert "token=" not in (report.error or "").lower()
+
+    body = render_asr_body(report)
+    assert "状态: asr_failed" in body
+    assert "### 整轨转写" not in body
+    assert "FAKE_TEST_SECRET" not in body
+    assert "token=" not in body.lower()
+    assert "normal diagnostic line" in body
+    # Provider exception raw_output itself remains unfiltered.
+    assert error.raw_output == raw
+
+
+def test_render_asr_body_filters_sensitive_raw_output_defensively():
+    sensitive = 'line one\nAuthorization: Bearer LEAKED\napi_key=LEAKED\nline two'
+    report = AudioAsrReport(
+        status="asr_failed",
+        subtitle_source="none",
+        error="Authorization: Bearer ERROR_LEAK\nboom",
+        raw_output=sensitive,
+    )
+    body = render_asr_body(report)
+    assert "Authorization" not in body
+    assert "LEAKED" not in body
+    assert "ERROR_LEAK" not in body
+    assert "line one" in body and "line two" in body
+    assert "### 原始返回" in body
+
+    empty_after_filter = AudioAsrReport(
+        status="asr_failed",
+        subtitle_source="none",
+        error="boom",
+        raw_output="token=SECRET_ONLY\npassword=SECRET_ONLY",
+    )
+    filtered_body = render_asr_body(empty_after_filter)
+    assert "SECRET_ONLY" not in filtered_body
+    assert "### 原始返回" not in filtered_body

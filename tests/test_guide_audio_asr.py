@@ -277,3 +277,33 @@ def test_guide_audio_remote_none_end_to_end_asr_failed(tmp_path: Path, monkeypat
     assert "## 字幕全文" in task
     assert "## 音频转写" not in task
     assert (root / "raw" / "guide_audio.wav").exists()
+
+
+def test_guide_audio_failure_sanitizes_raw_output_in_meta(tmp_path: Path):
+    source = prepare(tmp_path, with_srt=True)
+    raw = '{"index":0,"text":\n token=FAKE_TEST_SECRET\nsafe diagnostic'
+    omni = FakeOmni(
+        error=OmniAsrError(
+            "OmniAsrError: parse failed\ntoken=FAKE_TEST_SECRET",
+            raw_output=raw,
+        )
+    )
+    result = run_video(
+        source,
+        Settings(wiki_root=tmp_path / "wiki"),
+        make_providers(omni=omni),
+        subtype_override="Guide",
+        probe_fn=probe_video,
+    )
+    root = tmp_path / "wiki"
+    audio_meta = (root / "meta" / "guide_audio_meta.md").read_text(encoding="utf-8")
+    task = result.task_path.read_text(encoding="utf-8")
+    assert "- 状态: asr_failed" in audio_meta
+    assert "### 整轨转写" not in audio_meta
+    assert "FAKE_TEST_SECRET" not in audio_meta
+    assert "token=" not in audio_meta.lower()
+    assert "safe diagnostic" in audio_meta
+    assert "### 原始返回" in audio_meta
+    assert "## 字幕全文" in task
+    assert "## 音频转写" not in task
+    assert result.meta_path.exists() and result.task_path.exists()
