@@ -224,3 +224,42 @@ def test_client_jsonl_errors(tmp_path: Path, monkeypatch):
     monkeypatch.setattr(omni_asr.subprocess, "run", FakeRunner(results_text='{"index": 0, "text": "a"}\n'))
     with pytest.raises(OmniAsrError, match="missing window indexes: 1"):
         OmniAsrClient(make_config()).transcribe_windows([audio, two])
+
+
+def test_extract_text_rejects_non_string_fields():
+    with pytest.raises(ValueError):
+        extract_text(SimpleNamespace(text=None))
+    with pytest.raises(ValueError):
+        extract_text({"text": None})
+    with pytest.raises(ValueError):
+        extract_text({"response": 123})
+    with pytest.raises(ValueError):
+        extract_text({"output": ["x"]})
+
+
+def test_parse_rejects_invalid_text_types(tmp_path: Path):
+    client = OmniAsrClient(make_config())
+    invalid_payloads = [
+        '{"index": 0, "text": null}\n',
+        '{"index": 0}\n',
+        '{"index": 0, "text": 123}\n',
+        '{"index": 0, "text": true}\n',
+        '{"index": 0, "text": ["a"]}\n',
+        '{"index": 0, "text": {"a": "b"}}\n',
+    ]
+    for raw in invalid_payloads:
+        with pytest.raises(OmniAsrError) as excinfo:
+            client._parse(raw, 1)
+        assert excinfo.value.raw_output == raw[:4000]
+    assert client._parse('{"index": 0, "text": "合法文本"}\n', 1) == ["合法文本"]
+    assert client._parse('{"index": 0, "text": ""}\n', 1) == [""]
+
+
+def test_client_null_text_from_runner_raises(tmp_path: Path, monkeypatch):
+    audio = tmp_path / "a.wav"
+    audio.write_bytes(b"wav")
+    runner = FakeRunner(results_text='{"index": 0, "text": null}\n')
+    monkeypatch.setattr(omni_asr.subprocess, "run", runner)
+    with pytest.raises(OmniAsrError) as excinfo:
+        OmniAsrClient(make_config()).transcribe_windows([audio])
+    assert excinfo.value.raw_output == '{"index": 0, "text": null}\n'

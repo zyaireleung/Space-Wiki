@@ -218,7 +218,15 @@ class OmniAsrClient:
                         f"OmniAsrError: window {index} failed: {data['error']}"
                     )
                 )
-            records[index] = str(data.get("text", ""))
+            text = data.get("text")
+            if not isinstance(text, str):
+                raise OmniAsrError(
+                    _clean_message(
+                        f"OmniAsrError: invalid text for window {index}"
+                    ),
+                    raw_output=raw_results[:4000],
+                )
+            records[index] = text
         missing = [index for index in range(count) if index not in records]
         if missing:
             raise OmniAsrError(

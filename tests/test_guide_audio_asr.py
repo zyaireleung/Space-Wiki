@@ -185,3 +185,18 @@ def test_guide_audio_skipped_when_provider_missing(tmp_path: Path):
     assert "未配置 Omni ASR provider" in audio_meta
     assert "### 整轨转写" not in audio_meta
     assert "## 字幕全文" in result.task_path.read_text(encoding="utf-8")
+
+
+def test_guide_audio_srt_bytes_unchanged_before_and_after(tmp_path: Path):
+    source = prepare(tmp_path, with_srt=True)
+    srt_before = source.with_suffix(".srt").read_bytes()
+    run_video(
+        source,
+        Settings(wiki_root=tmp_path / "wiki"),
+        make_providers(
+            omni=FakeOmni(["第一步 打开软件第二步 调整参数", ""])
+        ),
+        subtype_override="Guide",
+        probe_fn=probe_video,
+    )
+    assert source.with_suffix(".srt").read_bytes() == srt_before

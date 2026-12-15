@@ -14,12 +14,20 @@ def extract_text(out) -> str:
         return out
     if hasattr(out, "text"):
         value = out.text
-        return value if isinstance(value, str) else str(value)
+        if isinstance(value, str):
+            return value
+        raise ValueError(
+            f"expected str text attribute, got {type(value).__name__}"
+        )
     if isinstance(out, dict):
         for key in ("text", "response", "output"):
             if key in out:
                 value = out[key]
-                return value if isinstance(value, str) else str(value)
+                if isinstance(value, str):
+                    return value
+                raise ValueError(
+                    f"expected str for {key!r}, got {type(value).__name__}"
+                )
     return str(out)
 
 
