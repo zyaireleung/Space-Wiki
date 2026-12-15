@@ -1,0 +1,132 @@
+{
+  "version": 1,
+  "scope": "repo-fixtures",
+  "cases": [
+    {
+      "id": "video_guide",
+      "type": "Video",
+      "subtype": "Guide",
+      "status": "ready",
+      "path": "tests/fixtures/video_guide.mp4"
+    },
+    {
+      "id": "video_reference",
+      "type": "Video",
+      "subtype": "Reference",
+      "status": "ready",
+      "path": "tests/fixtures/video_reference.mp4"
+    },
+    {
+      "id": "video_footage",
+      "type": "Video",
+      "subtype": "Footage",
+      "status": "ready",
+      "path": "tests/fixtures/video_footage.mp4"
+    },
+    {
+      "id": "document_pdf",
+      "type": "Document",
+      "subtype": "PDF",
+      "status": "ready",
+      "path": "tests/fixtures/sample.pdf"
+    },
+    {
+      "id": "document_docx",
+      "type": "Document",
+      "subtype": "DOCX",
+      "status": "ready",
+      "path": "tests/fixtures/sample.docx"
+    },
+    {
+      "id": "document_pptx",
+      "type": "Document",
+      "subtype": "PPTX",
+      "status": "ready",
+      "path": "tests/fixtures/sample.pptx"
+    },
+    {
+      "id": "document_xlsx",
+      "type": "Document",
+      "subtype": "XLSX",
+      "status": "ready",
+      "path": "tests/fixtures/sample.xlsx"
+    },
+    {
+      "id": "document_csv",
+      "type": "Document",
+      "subtype": "CSV",
+      "status": "ready",
+      "path": "tests/fixtures/sample.csv"
+    },
+    {
+      "id": "document_md",
+      "type": "Document",
+      "subtype": "MD",
+      "status": "ready",
+      "path": "tests/fixtures/sample.md"
+    },
+    {
+      "id": "image_plain",
+      "type": "Image",
+      "subtype": "",
+      "status": "ready",
+      "path": "tests/fixtures/plain_sample.jpg"
+    },
+    {
+      "id": "image_characters",
+      "type": "Image",
+      "subtype": "Characters",
+      "status": "ready",
+      "path": "tests/fixtures/characters_sample.jpg"
+    },
+    {
+      "id": "image_screenshot",
+      "type": "Image",
+      "subtype": "Screenshot",
+      "status": "ready",
+      "path": "tests/fixtures/screenshot_sample.jpg"
+    },
+    {
+      "id": "image_keyframe",
+      "type": "Image",
+      "subtype": "KeyFrame",
+      "status": "ready",
+      "path": "tests/fixtures/keyframe_sample.jpg"
+    },
+    {
+      "id": "image_cover",
+      "type": "Image",
+      "subtype": "Cover",
+      "status": "ready",
+      "path": "tests/fixtures/cover_sample.jpg"
+    },
+    {
+      "id": "audio_speech",
+      "type": "Audio",
+      "subtype": "Speech",
+      "status": "ready",
+      "path": "tests/fixtures/audio_speech_sample.wav"
+    },
+    {
+      "id": "audio_song",
+      "type": "Audio",
+      "subtype": "Song",
+      "status": "ready",
+      "path": "tests/fixtures/sample_song.mp3"
+    },
+    {
+      "id": "audio_music",
+      "type": "Audio",
+      "subtype": "Music",
+      "status": "ready",
+      "path": "tests/fixtures/audio_music_sample.wav"
+    },
+    {
+      "id": "audio_sfx",
+      "type": "Audio",
+      "subtype": "SFX",
+      "status": "ready",
+      "path": "tests/fixtures/audio_sfx_sample.wav"
+    }
+  ]
+}
