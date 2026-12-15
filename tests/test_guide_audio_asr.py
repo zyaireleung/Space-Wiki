@@ -1,13 +1,20 @@
+import json
 import shutil
+import subprocess
+import sys
+import types
 from pathlib import Path
 from types import SimpleNamespace
+
+import wiki_pipeline.providers.omni_asr as omni_asr
+import wiki_pipeline.providers.omni_remote as omni_remote
+from wiki_pipeline.config import OmniAsrConfig
+from wiki_pipeline.providers.omni_asr import OmniAsrClient, OmniAsrError
 
 from wiki_pipeline.config import Settings
 from wiki_pipeline.extract.sections import Cue, parse_srt
 from wiki_pipeline.pipeline import run_video
 from wiki_pipeline.probe import probe_video
-from wiki_pipeline.providers.omni_asr import OmniAsrError
-
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
@@ -200,3 +207,73 @@ def test_guide_audio_srt_bytes_unchanged_before_and_after(tmp_path: Path):
         probe_fn=probe_video,
     )
     assert source.with_suffix(".srt").read_bytes() == srt_before
+
+
+class _ClientRunner:
+    def __init__(self, results_text, made_dir="/tmp/wikipi-omni-E2E001"):
+        self.results_text = results_text
+        self.made_dir = made_dir
+        self.calls = []
+
+    def __call__(self, argv, capture_output=True, text=True, timeout=None):
+        self.calls.append(list(argv))
+        index = len(self.calls)
+        if index == 1:
+            return SimpleNamespace(returncode=0, stdout=self.made_dir + "\n", stderr="")
+        if index == 4:
+            Path(argv[-1]).write_text(self.results_text, encoding="utf-8")
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+
+def test_guide_audio_remote_none_end_to_end_asr_failed(tmp_path: Path, monkeypatch):
+    source = prepare(tmp_path, with_srt=True)
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(
+        json.dumps({"prompt": "p", "windows": [{"index": 0, "path": "w.wav"}]}),
+        encoding="utf-8",
+    )
+    results = tmp_path / "results.jsonl"
+    fake_mlx_vlm = types.ModuleType("mlx_vlm")
+    fake_mlx_vlm.load = lambda model: (SimpleNamespace(config=object()), object())
+    fake_mlx_vlm.generate = lambda *args, **kwargs: None
+    fake_prompt = types.ModuleType("mlx_vlm.prompt_utils")
+    fake_prompt.apply_chat_template = lambda *args, **kwargs: "prompt"
+    monkeypatch.setitem(sys.modules, "mlx_vlm", fake_mlx_vlm)
+    monkeypatch.setitem(sys.modules, "mlx_vlm.prompt_utils", fake_prompt)
+    assert omni_remote.main(
+        ["--model", "m", "--manifest", str(manifest), "--out", str(results)]
+    ) == 0
+    raw = results.read_text(encoding="utf-8")
+    assert '"text"' not in raw and '"error"' in raw
+
+    runner = _ClientRunner(raw)
+    monkeypatch.setattr(
+        omni_asr,
+        "subprocess",
+        SimpleNamespace(run=runner, TimeoutExpired=subprocess.TimeoutExpired),
+    )
+    client = OmniAsrClient(
+        OmniAsrConfig(
+            ssh_target="zyaire@192.168.1.112",
+            python="python3",
+            model_path="/models/omni",
+            prompt="p",
+            timeout_sec=30,
+            remote_dir="/tmp",
+        )
+    )
+    result = run_video(
+        source,
+        Settings(wiki_root=tmp_path / "wiki"),
+        make_providers(omni=client),
+        subtype_override="Guide",
+        probe_fn=probe_video,
+    )
+    root = tmp_path / "wiki"
+    audio_meta = (root / "meta" / "guide_audio_meta.md").read_text(encoding="utf-8")
+    task = result.task_path.read_text(encoding="utf-8")
+    assert "- 状态: asr_failed" in audio_meta
+    assert "### 整轨转写" not in audio_meta
+    assert "## 字幕全文" in task
+    assert "## 音频转写" not in task
+    assert (root / "raw" / "guide_audio.wav").exists()

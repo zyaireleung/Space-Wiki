@@ -91,7 +91,6 @@ def test_extract_text_variants():
     assert extract_text({"text": "t"}) == "t"
     assert extract_text({"response": "r"}) == "r"
     assert extract_text({"output": "o"}) == "o"
-    assert extract_text(123) == "123"
 
 
 class FakeRunner:
@@ -227,14 +226,97 @@ def test_client_jsonl_errors(tmp_path: Path, monkeypatch):
 
 
 def test_extract_text_rejects_non_string_fields():
-    with pytest.raises(ValueError):
-        extract_text(SimpleNamespace(text=None))
-    with pytest.raises(ValueError):
-        extract_text({"text": None})
+    for value in (
+        None,
+        SimpleNamespace(text=None),
+        {"text": None},
+        {"text": 123},
+        123,
+        True,
+        1.5,
+        [],
+        (),
+        b"bytes",
+        object(),
+    ):
+        with pytest.raises(ValueError):
+            extract_text(value)
     with pytest.raises(ValueError):
         extract_text({"response": 123})
     with pytest.raises(ValueError):
         extract_text({"output": ["x"]})
+    with pytest.raises(ValueError):
+        extract_text({})
+
+
+def test_remote_none_output_writes_error_record_not_text(tmp_path: Path, monkeypatch):
+    import sys
+    import types
+
+    import wiki_pipeline.providers.omni_remote as omni_remote
+
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(
+        json.dumps({"prompt": "p", "windows": [{"index": 0, "path": "w.wav"}]}),
+        encoding="utf-8",
+    )
+    out = tmp_path / "results.jsonl"
+
+    fake_mlx_vlm = types.ModuleType("mlx_vlm")
+    fake_mlx_vlm.load = lambda model: (SimpleNamespace(config=object()), object())
+    fake_mlx_vlm.generate = lambda *args, **kwargs: None
+    fake_prompt = types.ModuleType("mlx_vlm.prompt_utils")
+    fake_prompt.apply_chat_template = lambda *args, **kwargs: "prompt"
+    monkeypatch.setitem(sys.modules, "mlx_vlm", fake_mlx_vlm)
+    monkeypatch.setitem(sys.modules, "mlx_vlm.prompt_utils", fake_prompt)
+
+    assert omni_remote.main(
+        ["--model", "m", "--manifest", str(manifest), "--out", str(out)]
+    ) == 0
+    raw = out.read_text(encoding="utf-8")
+    record = json.loads(raw)
+    assert record["index"] == 0
+    assert "error" in record and "text" not in record
+    assert '"text"' not in raw
+
+    runner = FakeRunner(results_text=raw)
+    monkeypatch.setattr(omni_asr.subprocess, "run", runner)
+    audio = tmp_path / "a.wav"
+    audio.write_bytes(b"wav")
+    with pytest.raises(OmniAsrError):
+        OmniAsrClient(make_config()).transcribe_windows([audio])
+
+
+def test_remote_error_record_sanitized_and_truncated(tmp_path: Path, monkeypatch):
+    import sys
+    import types
+
+    import wiki_pipeline.providers.omni_remote as omni_remote
+
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(
+        json.dumps({"prompt": "p", "windows": [{"index": 0, "path": "w.wav"}]}),
+        encoding="utf-8",
+    )
+    out = tmp_path / "results.jsonl"
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("token=SUPERSECRET\n" + "x" * 2000)
+
+    fake_mlx_vlm = types.ModuleType("mlx_vlm")
+    fake_mlx_vlm.load = lambda model: (SimpleNamespace(config=object()), object())
+    fake_mlx_vlm.generate = boom
+    fake_prompt = types.ModuleType("mlx_vlm.prompt_utils")
+    fake_prompt.apply_chat_template = lambda *args, **kwargs: "prompt"
+    monkeypatch.setitem(sys.modules, "mlx_vlm", fake_mlx_vlm)
+    monkeypatch.setitem(sys.modules, "mlx_vlm.prompt_utils", fake_prompt)
+
+    assert omni_remote.main(
+        ["--model", "m", "--manifest", str(manifest), "--out", str(out)]
+    ) == 0
+    record = json.loads(out.read_text(encoding="utf-8"))
+    assert "SUPERSECRET" not in record["error"]
+    assert len(record["error"]) <= 300
 
 
 def test_parse_rejects_invalid_text_types(tmp_path: Path):

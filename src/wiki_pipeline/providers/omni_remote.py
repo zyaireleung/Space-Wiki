@@ -9,6 +9,10 @@ import json
 from pathlib import Path
 
 
+_SENSITIVE = ("api_key", "token", "authorization", "password", "secret")
+_ERROR_LIMIT = 300
+
+
 def extract_text(out) -> str:
     if isinstance(out, str):
         return out
@@ -28,7 +32,18 @@ def extract_text(out) -> str:
                 raise ValueError(
                     f"expected str for {key!r}, got {type(value).__name__}"
                 )
-    return str(out)
+        raise ValueError("dict output missing text/response/output key")
+    raise ValueError(f"unsupported output type: {type(out).__name__}")
+
+
+def _safe_error(error: Exception) -> str:
+    message = f"{type(error).__name__}: {error}"
+    lines = [
+        line
+        for line in message.splitlines()
+        if not any(marker in line.lower() for marker in _SENSITIVE)
+    ]
+    return "\n".join(lines).strip()[:_ERROR_LIMIT]
 
 
 def main(argv=None) -> int:
@@ -70,7 +85,7 @@ def main(argv=None) -> int:
             except Exception as error:  # noqa: BLE001
                 record = {
                     "index": index,
-                    "error": f"{type(error).__name__}: {error}",
+                    "error": _safe_error(error),
                 }
             handle.write(json.dumps(record, ensure_ascii=False) + "\n")
             handle.flush()
