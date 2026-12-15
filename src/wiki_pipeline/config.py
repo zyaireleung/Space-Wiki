@@ -21,11 +21,21 @@ class VideoToPromptConfig(BaseModel):
     timeout_sec: int = 3600
 
 
+class OmniAsrConfig(BaseModel):
+    ssh_target: str
+    python: str = "python"
+    model_path: str
+    prompt: str = "请将这段中文语音转换为纯文本。"
+    timeout_sec: int = 900
+    remote_dir: str = "/tmp"
+
+
 class Settings(BaseModel):
     wiki_root: Path
     guide_screenshots: bool = False
     providers: dict[str, ProviderConfig] = {}
     video_to_prompt: VideoToPromptConfig | None = None
+    omni_asr: OmniAsrConfig | None = None
 
 
 def load_settings(path: Path, wiki_root: Path) -> Settings:
@@ -35,4 +45,5 @@ def load_settings(path: Path, wiki_root: Path) -> Settings:
         guide_screenshots=bool(data.get("guide_screenshots", False)),
         providers=data.get("providers") or {},
         video_to_prompt=data.get("video_to_prompt"),
+        omni_asr=data.get("omni_asr"),
     )

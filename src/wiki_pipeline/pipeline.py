@@ -6,7 +6,11 @@ from typing import Callable
 from uuid import uuid4
 
 from wiki_pipeline.config import Settings
-from wiki_pipeline.extract.audio import extract_audio
+from wiki_pipeline.extract.audio import (
+    analyze_guide_audio,
+    extract_audio,
+    render_asr_body,
+)
 from wiki_pipeline.extract.cover import extract_cover
 from wiki_pipeline.extract.sections import (
     clock_timestamp,
@@ -446,6 +450,19 @@ def _video_subraws(
         audio_dst = context.root / "raw" / f"{stem}_audio.wav"
         audio_vector_id = vector_id_raw(audio_dst.name, audio_src)
         audio_kind = extract.audio[0].kind if extract.audio else "Music"
+        subtitle_source = (
+            "sidecar_srt"
+            if context.probe.sidecar_srt
+            else ("asr" if extract.cues else "none")
+        )
+        report = analyze_guide_audio(
+            audio_src,
+            context.probe.duration_sec,
+            extract.cues,
+            subtitle_source,
+            getattr(providers, "omni_asr", None),
+            context.staging / f"{stem}_audio_windows",
+        )
         audio_doc = audio_meta(
             audio_dst,
             audio_kind,
@@ -453,6 +470,7 @@ def _video_subraws(
             context.probe.duration_sec,
             audio_vector_id,
             context.now,
+            body=render_asr_body(report),
         )
         sub_raws.append(
             SubRawSpec(

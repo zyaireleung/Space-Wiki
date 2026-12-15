@@ -724,6 +724,14 @@ Guide 默认主链路只有整轨 + Omni ASR，不额外切 Speech / Song / Musi
 5. **ASR 输出**：`{language, transcript, translation?}`；非中文时附中文翻译，原文仍是 canonical。Guide 的音频转写只到 30s 窗级，不伪造句级时间戳；句级时间以字幕 cue 为准。整段 ASR 失败记 `asr_failed`，不写空转写，也不阻塞 task。
 6. **字幕交叉校验**：有 SRT 时，每个 30s 窗把 Omni 转写与同窗字幕文本做归一化相似度；低于 0.6 标 `asr_conflict`，字幕仍为 canonical，冲突写进音频 meta，不覆盖字幕。
 7. **可选：mixed 扫描**（仅 `guide_audio_scan=true`）：按 30s/5s 路由窗跑严格 mixed prompt（§10.4），得到 `kind + 粗区间 + description + confidence`；局部时间换算为全局时间，按 §13.5 合并。
+
+**实现注记（2026-12-15，Guide 默认链）**：
+
+- 配置：`providers.yaml` 顶层可选 `omni_asr:`，字段 `ssh_target`、`python`（按 `shlex.split` 解析的命令前缀）、`model_path`、`prompt`、`timeout_sec`、`remote_dir`；未配置时音频子 raw 记 `asr_skipped`，不切窗、不阻塞 Guide。
+- 调用：SSH 批量调用 112 的 `mlx_vlm`，一视频只加载一次模型、窗口串行、JSONL 回传；`finally` 清理远端与本地临时目录；错误信息脱敏截断，`raw_output` 仅保留 `results.jsonl` 解析失败原文（≤4000 字符）。
+- 拼接：边界去重只处理前窗结尾与后窗开头的后缀-前缀重叠（原始文本、≥4 字），不删窗内重复，不做 NFKC/标点映射；无重叠时在边界 ±1s 找静音点，静音点只作波形参考与边界证据，不据此裁掉任何文字；找不到静音点标 `stitch_uncertain` 并保留两段。
+- 音频子 raw meta 正文：`<stem>_audio_meta.md` 的正文由固定 Markdown 段落承载，字段 `状态`（`ok` / `asr_failed` / `asr_skipped`）、`字幕来源`（`sidecar_srt` / `asr` / `none`）、`交叉校验`（`ok` / `asr_conflict` / `no_cues`）、`拼接`（`ok` / `stitch_uncertain`），并附窗口转写、拼接结果、整轨转写与字幕交叉校验表；不新增 frontmatter/meta schema 字段。
+- `asr_failed` 只写状态与脱敏错误（及可得的原始返回），不写 `### 整轨转写`；`asr_skipped` 只写状态与未配置说明。
 8. **可选：显著性筛子**（仅 `guide_audio_scan=true`）：Guide 只切“独立事件”，不切“背景床”：
    - Song：持续 ≥3s，或整窗只有 Song；切。
    - SFX：单次 ≥0.2s，间隔 <0.3s 的爆发合并；每条视频上限 50；切。
@@ -814,6 +822,7 @@ Guide 默认主链路只有整轨 + Omni ASR，不额外切 Speech / Song / Musi
 - Reference/Footage：整轨例外时置顶；片段按中点挂到 scene；挂不上的进附录；未晋级候选不挂。
 - 父 meta 的 `## 音频概览` 由候选时间线确定性生成：各 kind 的数量、总时长、promoted/rejected/unresolved；不调用 LLM。
 - Guide 没有字幕、只能用 Omni ASR 时，task 增加 `## 音频转写`，按 30s 窗口标题组织；有字幕时以字幕章节为准，不重复贴转写。
+  - **过渡例外（2026-12-15，Guide 默认链）**：本轮无 SRT 的 Guide 仍保留现有 ASR 出 cue 链路并生成 Guide 章节与 `## 字幕全文`，Omni ASR 只做整轨转写与交叉校验写入音频子 raw meta，**不新增** `## 音频转写`；该章节规则保留给未来“仅 Omni ASR 出字幕、不再走现有 ASR 链”的场景。
 - task 生成门槛：所有音频候选到达终态（`promoted/rejected/unresolved/no_candidate`）后才生成；task 不可变，生成后不回填、不降级。
 
 ### 13.9 默认参数与开关

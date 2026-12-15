@@ -49,6 +49,7 @@ class VideoExtract:
     keyframes: list[Keyframe] = field(default_factory=list)
     transcript: str = ""
     timeline: list[TimelineScene] = field(default_factory=list)
+    cues: list[Cue] = field(default_factory=list)
 
 
 def _cues(probe: VideoProbe, subtype: str, asr) -> list[Cue]:
@@ -151,7 +152,7 @@ def extract_video(
                         anchor_sec=pick.frame.seconds,
                     )
                 )
-        return VideoExtract("", [], [], keyframes, "", timeline)
+        return VideoExtract("", [], [], keyframes, "", timeline, [])
 
     cues = _cues(probe, subtype, providers.asr)
     sections = (
@@ -249,4 +250,5 @@ def extract_video(
         audio=audio,
         keyframes=keyframes,
         transcript="".join(cue.text for cue in cues),
+        cues=cues,
     )

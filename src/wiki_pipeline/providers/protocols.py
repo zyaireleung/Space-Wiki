@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Protocol
 
@@ -22,3 +23,7 @@ class Embedding(Protocol):
 
 class LLM(Protocol):
     def complete(self, prompt: str) -> str: ...
+
+
+class OmniASR(Protocol):
+    def transcribe_windows(self, windows: Sequence[Path]) -> list[str]: ...

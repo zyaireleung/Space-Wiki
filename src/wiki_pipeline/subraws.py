@@ -70,6 +70,7 @@ def audio_meta(
     duration_sec: float,
     vector_id: str,
     now: datetime,
+    body: str = "",
 ) -> MetaDoc:
     return _meta(
         f"{audio.stem}_meta",
@@ -78,6 +79,7 @@ def audio_meta(
         parent,
         [f"duration_sec: {duration_sec:g}", f"vector_id: {vector_id}"],
         now,
+        body,
     )
 
 

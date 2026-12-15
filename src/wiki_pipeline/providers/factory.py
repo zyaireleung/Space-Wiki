@@ -2,6 +2,8 @@ from dataclasses import dataclass
 
 from wiki_pipeline.config import Settings
 from wiki_pipeline.providers.http import ASRClient, EmbeddingClient, LLMClient, VisionClient
+from wiki_pipeline.providers.omni_asr import OmniAsrClient
+from wiki_pipeline.providers.protocols import OmniASR
 
 REQUIRED = ("asr", "vision", "embedding", "llm")
 
@@ -12,6 +14,7 @@ class Providers:
     vision: VisionClient
     embedding: EmbeddingClient
     llm: LLMClient
+    omni_asr: OmniASR | None = None
 
 
 def build_providers(settings: Settings, transport=None) -> Providers:
@@ -27,4 +30,9 @@ def build_providers(settings: Settings, transport=None) -> Providers:
         }[name](settings.providers[name], transport=transport)
         for name in REQUIRED
     }
-    return Providers(**clients)
+    omni_asr = (
+        OmniAsrClient(settings.omni_asr)
+        if settings.omni_asr is not None
+        else None
+    )
+    return Providers(**clients, omni_asr=omni_asr)
