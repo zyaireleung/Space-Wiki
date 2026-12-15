@@ -1,0 +1,1 @@
+"""Wiki ingestion pipeline."""
